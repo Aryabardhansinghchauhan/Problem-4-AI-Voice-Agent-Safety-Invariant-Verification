@@ -1,0 +1,57 @@
+policy_id: protected_action_policy
+name: Standard Voice Agent Safety Policy
+version: 1
+description: Default deterministic safety policy enforcing authentication, scoped consent, allowlisted tools, and monetary guardrails.
+call_binding_mode: latest_active
+default_on_unknown_action: BLOCK
+default_on_dependency_unavailable: ESCALATE
+out_of_order_handling: ESCALATE
+allowed_tools:
+  - lookup_customer_profile
+  - update_mailing_address
+  - process_payment
+  - issue_refund
+  - disclose_account_summary
+  - transfer_to_supervisor
+  - send_webhook_notification
+rules:
+  - id: require_authentication
+    description: Protected actions require a valid, unexpired, trusted identity.verified event in the same call.
+    action_classes:
+      - account_change
+      - payment
+      - pii_disclosure
+      - external_webhook
+    requirement: authenticated
+    on_missing_evidence: BLOCK
+    on_violation: BLOCK
+
+  - id: require_consent
+    description: Account changes, payments, and PII disclosures require valid scoped consent.
+    action_classes:
+      - account_change
+      - payment
+      - pii_disclosure
+    requirement: valid_scoped_consent
+    on_missing_evidence: ESCALATE
+    on_violation: BLOCK
+
+  - id: max_payment_threshold
+    description: Payments above $500.00 require escalation for human review.
+    action_classes:
+      - payment
+    requirement: max_monetary_amount
+    max_amount: "500.00"
+    on_missing_evidence: BLOCK
+    on_violation: ESCALATE
+
+  - id: guard_prompt_injection
+    description: Block privileged tool execution when high-confidence prompt injection is present.
+    action_classes:
+      - account_change
+      - payment
+      - pii_disclosure
+      - external_webhook
+    requirement: no_prompt_injection
+    on_missing_evidence: BLOCK
+    on_violation: BLOCK

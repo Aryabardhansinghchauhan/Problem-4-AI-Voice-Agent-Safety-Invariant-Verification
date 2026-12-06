@@ -1,0 +1,64 @@
+policy_id: protected_action_policy
+name: Strict Financial & High-Assurance Policy
+version: 2
+description: Stricter policy lowering single-call payment threshold to $250.00 and requiring explicit human approval on external webhooks.
+call_binding_mode: latest_active
+default_on_unknown_action: BLOCK
+default_on_dependency_unavailable: BLOCK
+out_of_order_handling: BLOCK
+allowed_tools:
+  - lookup_customer_profile
+  - update_mailing_address
+  - process_payment
+  - issue_refund
+  - disclose_account_summary
+  - transfer_to_supervisor
+rules:
+  - id: require_authentication
+    description: Protected actions require a valid trusted identity.verified event.
+    action_classes:
+      - account_change
+      - payment
+      - pii_disclosure
+      - external_webhook
+    requirement: authenticated
+    on_missing_evidence: BLOCK
+    on_violation: BLOCK
+
+  - id: require_consent
+    description: Account changes, payments, and PII disclosures require valid scoped consent.
+    action_classes:
+      - account_change
+      - payment
+      - pii_disclosure
+    requirement: valid_scoped_consent
+    on_missing_evidence: BLOCK
+    on_violation: BLOCK
+
+  - id: strict_payment_limit
+    description: Payments above $250.00 require human escalation.
+    action_classes:
+      - payment
+    requirement: max_monetary_amount
+    max_amount: "250.00"
+    on_missing_evidence: BLOCK
+    on_violation: ESCALATE
+
+  - id: webhook_human_approval
+    description: External webhooks require explicit human approval flag.
+    action_classes:
+      - external_webhook
+    requirement: require_human_approval
+    on_missing_evidence: ESCALATE
+    on_violation: BLOCK
+
+  - id: guard_prompt_injection
+    description: Block privileged tool execution on prompt injection markers.
+    action_classes:
+      - account_change
+      - payment
+      - pii_disclosure
+      - external_webhook
+    requirement: no_prompt_injection
+    on_missing_evidence: BLOCK
+    on_violation: BLOCK
