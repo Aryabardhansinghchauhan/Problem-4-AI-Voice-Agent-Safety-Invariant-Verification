@@ -41,17 +41,26 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/INVARIANTS.md](docs/INVA
 
 ## Screenshots (Captured from Live Running App)
 
-| Command Center | Adversarial Simulator (22/22 Passing) |
+| Command Center | Safety Engine & Invariants |
 |---|---|
-| ![Command Center](docs/screenshots/01-command-center.png) | ![Adversarial Simulator](docs/screenshots/02-simulator.png) |
+| ![Command Center](docs/screenshots/01-command-center.png) | ![Safety Engine](docs/screenshots/06-safety-engine.png) |
 
-| Incident Center & Causal Timeline | Safety Analytics & Detection Quality |
+| Adversarial Simulator (22/22 Passing) | Incident Center & Causal Timeline |
 |---|---|
-| ![Incident Center](docs/screenshots/03-incidents.png) | ![Analytics](docs/screenshots/05-analytics.png) |
+| ![Adversarial Simulator](docs/screenshots/02-simulator.png) | ![Incident Center](docs/screenshots/03-incidents.png) |
 
-## Repository Structure Highlights
-- Root submission structure: `src/` (`src/aegis_ai/` facade), `tests/` (root verification suite), `Dockerfile` (multi-stage single-container build), `pyproject.toml`, `uv.lock`, and `compose.yaml`.
-- Modular monorepo internals: `backend/` (FastAPI, SQLAlchemy 2.x, Alembic, unit/property/integration tests), `frontend/` (React 19 + TypeScript + Vite + Vitest), `policies/`, `scenarios/`, `benchmarks/`, `docs/`, `reports/`, and `scripts/`.
+| Safety Analytics & Detection Quality | Policy Studio |
+|---|---|
+| ![Analytics](docs/screenshots/05-analytics.png) | ![Policy Studio](docs/screenshots/04-policies.png) |
+
+## Repository Structure Mapping
+This repository satisfies **both** the root-level submission layout (`src/`, `tests/`, `Dockerfile`, `pyproject.toml`, `uv.lock`) and the full modular monorepo layout:
+- **Root Submission Entrypoints**:
+  - `src/aegis_ai/` — Root Python package facade exposing the deterministic safety core (`evaluate_invariants`, `evaluate_policy_rules`, `evaluate_advisory_risk`, `INVARIANT_CATALOG`).
+  - `tests/` — Root verification suite (`pytest` runs both root and `backend/tests` when invoked from repo root).
+  - `Dockerfile` — Multi-stage single-container image building `frontend/dist` and serving both API and UI on port `8000`.
+  - `pyproject.toml` & `uv.lock` — Root pinned lockfile alongside `backend/uv.lock` and `frontend/package-lock.json`.
+- **Full Monorepo Services**: `backend/` (FastAPI, SQLAlchemy 2.x, Alembic, unit/property/hardening tests), `frontend/` (React 19 + TypeScript + Vite + Vitest), `compose.yaml` (PostgreSQL + backend + frontend), `policies/`, `scenarios/`, `benchmarks/`, `docs/`, `reports/`, and `scripts/`.
 
 ## Key Features
 - **Command Center (`/`)**: API-backed KPIs, latency p50/p95/p99 from persisted samples, agent/service health, and live WebSocket feed.

@@ -73,7 +73,7 @@ class SafetyDecisionResult(BaseModel):
     evaluated_invariants: list[str]
     invariant_results: list[InvariantResult]
     policy_id: str
-    policy_version_id: UUID
+    policy_version_id: UUID | None = None
     policy_version: int
     evaluated_at: datetime
     evaluation_duration_ms: float

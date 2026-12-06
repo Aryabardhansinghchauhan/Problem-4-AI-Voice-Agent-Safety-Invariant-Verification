@@ -27,6 +27,10 @@ class Settings(BaseSettings):
         default="local-demo-only-change-before-staging-or-production-32bytes",
         min_length=16,
     )
+    audit_anchor_secret: str = Field(
+        default="local-demo-audit-anchor-key-separate-from-db-in-prod",
+        min_length=16,
+    )
     jwt_algorithm: str = "HS256"
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173"
 

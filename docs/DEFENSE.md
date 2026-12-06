@@ -27,10 +27,10 @@
    Every entity is scoped by `tenant_id`. Before creating or mutating a call, `DecisionService` verifies `CallModel.tenant_id == event.tenant_id`; mismatches trigger `INV-004` (`BLOCK`, `TENANT_ISOLATION_VIOLATION`) without leaking target call state.
 
 9. **How do you detect tampering in audit history?**  
-   `AuditService` links each record with `previous_hash` and computes SHA-256 `current_hash` over canonical JSON fields (`chain_index`, `timestamp`, `actor_identity`, `action_type`, `reason_code`, `details_redacted`, `previous_hash`). `POST /api/v1/audit/verify` recomputes and verifies the full chain.
+   `AuditService` links each record with `previous_hash` and computes SHA-256 `current_hash` over canonical JSON fields (`chain_index`, `timestamp`, `actor_identity`, `action_type`, `reason_code`, `details_redacted`, `previous_hash`). `POST /api/v1/audit/verify` recomputes and verifies the full chain and returns an HMAC-SHA256 signed `external_anchor` for the chain head.
 
 10. **What does the hash chain not guarantee?**  
-    A database hash chain detects accidental corruption or uncoordinated row edits, but does *not* prevent an attacker with direct database superuser access from rewriting rows and recomputing the entire chain. Production requires WORM storage, separate append-only DB roles, and periodic external root-hash anchoring.
+    A database hash chain makes accidental or uncoordinated row edits detectable, **but does not prevent a sufficiently privileged attacker who can rewrite the entire database from recomputing the entire chain**. For stronger protection, periodically export and anchor signed audit chain heads outside the primary database (e.g., KMS/HSM signatures stored in WORM S3 Object Lock or an external transparency log) alongside separate append-only DB roles.
 
 11. **How did you test concurrency?**  
     Idempotency savepoint handling (`with db.begin_nested():`) catches concurrent `IntegrityError` races on unique constraints so at most one writer reserves `(tenant_id, scope, key)`. The simulator supports configurable worker threads (`concurrency` up to 8) on PostgreSQL.

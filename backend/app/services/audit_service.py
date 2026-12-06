@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 from datetime import UTC, datetime
 from typing import Any
@@ -16,6 +17,19 @@ from app.config import get_settings
 from app.domain.redaction import redact_mapping
 
 GENESIS_HASH = "0" * 64
+
+
+def sign_chain_head(
+    *, tenant_id: str, chain_index: int, latest_hash: str, timestamp_iso: str
+) -> str:
+    """Sign the audit chain head with an external anchor secret (HMAC-SHA256).
+
+    Production boundary: store this key in KMS/HSM and ship the signed anchor
+    to an external WORM bucket or transparency log outside the primary DB.
+    """
+    secret = get_settings().audit_anchor_secret.encode("utf-8")
+    payload = f"{tenant_id}:{chain_index}:{latest_hash}:{timestamp_iso}".encode()
+    return hmac.new(secret, payload, hashlib.sha256).hexdigest()
 
 
 def compute_record_hash(
@@ -193,13 +207,32 @@ class AuditService:
         total = db.scalar(
             select(func.count()).select_from(AuditRecordModel).where(AuditRecordModel.tenant_id == tenant_id)
         ) or len(rows)
+        head = rows[-1]
+        anchored_at = datetime.now(UTC).replace(microsecond=0).isoformat()
+        anchor_sig = sign_chain_head(
+            tenant_id=tenant_id,
+            chain_index=head.chain_index,
+            latest_hash=head.current_hash,
+            timestamp_iso=anchored_at,
+        )
         return {
             "valid": True,
             "checked_count": int(total),
             "broken_record_id": None,
             "reason": f"All {total} audit records verified cleanly against SHA-256 hash chain.",
             "first_hash": rows[0].current_hash,
-            "latest_hash": rows[-1].current_hash,
+            "latest_hash": head.current_hash,
+            "external_anchor": {
+                "chain_index": head.chain_index,
+                "latest_hash": head.current_hash,
+                "anchored_at": anchored_at,
+                "hmac_sha256_signature": anchor_sig,
+                "limitation_note": (
+                    "A DB-internal hash chain detects partial tampering, but a privileged DB "
+                    "superuser could rewrite and re-hash the entire table. Periodically anchor "
+                    "this signed chain head outside the primary database (e.g., KMS + WORM storage)."
+                ),
+            },
         }
 
 

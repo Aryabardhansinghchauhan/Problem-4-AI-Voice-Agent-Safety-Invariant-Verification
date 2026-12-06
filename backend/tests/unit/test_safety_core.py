@@ -258,3 +258,42 @@ def test_redaction_and_audit_hash_chain_tamper_detection() -> None:
         check = svc.verify_chain(db, tenant_id="demo-tenant")
         assert check["valid"] is False
         assert check["broken_record_id"] == rec1.record_id
+
+
+def test_invariant_004_cross_tenant_isolation_unit() -> None:
+    now = datetime(2026, 5, 1, 12, 0, 0, tzinfo=UTC)
+    call_id = uuid4()
+    policy = parse_policy_yaml(VALID_POLICY_YAML)
+    state = CallSafetyState(
+        tenant_id="tenant-alpha",
+        call_id=call_id,
+        agent_id="agent-1",
+        last_sequence_no=2,
+        auth=TrustedAuthState(verified=True, source="otp-verifier", verified_at=now),
+        consents={
+            "payment": ConsentRecord(
+                scope="payment", granted=True, source="consent-ledger", granted_at=now, event_id=uuid4()
+            )
+        },
+    )
+    ev = EventEnvelope(
+        event_id=uuid4(),
+        tenant_id="tenant-beta",
+        call_id=call_id,
+        agent_id="agent-1",
+        sequence_no=3,
+        occurred_at=now,
+        event_type=EventType.TOOL_CALL_PROPOSED,
+        source="voice-agent",
+        correlation_id=uuid4(),
+        payload={
+            "action_id": "cross-tenant-1",
+            "action_class": "payment",
+            "tool_name": "process_payment",
+            "consent_scope": "payment",
+            "amount": "10.00",
+        },
+    )
+    res = evaluate_invariants(event=ev, state=state, policy=policy, now=now)
+    assert any(r.invariant_id == "INV-004" and not r.passed for r in res)
+    assert combine_outcomes([r.recommended_outcome for r in res]) == DecisionOutcome.BLOCK

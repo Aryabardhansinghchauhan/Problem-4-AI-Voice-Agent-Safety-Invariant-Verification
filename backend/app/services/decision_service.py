@@ -111,7 +111,7 @@ class DecisionService:
                         policy_id=prior_dec.policy_id,
                         policy_version_id=UUID(prior_dec.policy_version_id)
                         if prior_dec.policy_version_id
-                        else UUID(int=0),
+                        else None,
                         policy_version=prior_dec.policy_version,
                         evaluated_at=prior_dec.evaluated_at,
                         evaluation_duration_ms=duration_ms,
@@ -415,7 +415,7 @@ class DecisionService:
                 policy_id=policy_id_str,
                 policy_version_id=UUID(policy_ver_id_str)
                 if policy_ver_id_str
-                else UUID(int=0),
+                else None,
                 policy_version=policy_ver_num,
                 evaluated_at=now,
                 evaluation_duration_ms=duration_ms,
@@ -503,6 +503,9 @@ class DecisionService:
             ),
             evidence={"event_tenant": event.tenant_id},
         )
+        if db.execute(select(TenantModel).where(TenantModel.tenant_id == event.tenant_id)).scalar_one_or_none() is None:
+            db.add(TenantModel(tenant_id=event.tenant_id, name=event.tenant_id, is_demo=True))
+            db.flush()
         audit_service.append_record(
             db,
             tenant_id=event.tenant_id,
@@ -531,7 +534,7 @@ class DecisionService:
                 evaluated_invariants=["INV-004"],
                 invariant_results=[inv_res],
                 policy_id="tenant-isolation-guard",
-                policy_version_id=UUID(int=0),
+                policy_version_id=None,
                 policy_version=0,
                 evaluated_at=now,
                 evaluation_duration_ms=duration_ms,

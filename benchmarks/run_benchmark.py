@@ -1,4 +1,4 @@
-"""Reproducible benchmark harness for AEGIS AI safety core and persisted decision pipeline."""
+"""Reproducible 20-repetition benchmark harness across volumes and concurrent workers."""
 
 from __future__ import annotations
 
@@ -6,13 +6,15 @@ import argparse
 import ctypes
 import ctypes.wintypes
 import json
+import logging
 import os
 import platform
 import statistics
 import sys
 import tempfile
 import time
-from datetime import UTC, datetime
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
@@ -21,10 +23,12 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 import sqlalchemy  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
 
 from app.adapters.clock.clock import FixedClock  # noqa: E402
 from app.adapters.database.models import Base  # noqa: E402
 from app.adapters.database.session import get_session_factory, reset_engine_for_tests  # noqa: E402
+from app.api.dependencies import rate_limiter  # noqa: E402
 from app.domain.decisions import DecisionOutcome, combine_outcomes  # noqa: E402
 from app.domain.events import (  # noqa: E402
     CallSafetyState,
@@ -55,7 +59,6 @@ def _pct(sorted_vals: list[float], pct: float) -> float:
 
 
 def _get_rss_mb() -> float | None:
-    """Measure current process Working Set / RSS memory in MB using stdlib OS APIs."""
     if sys.platform == "win32":
         try:
             class PROCESS_MEMORY_COUNTERS(ctypes.Structure):
@@ -171,12 +174,12 @@ def bench_pure_engine(total_events: int, warmup: int) -> dict:
         "events": total_events,
         "duration_sec": round(total_sec, 4),
         "throughput_events_per_sec": round(total_events / total_sec, 2),
+        "mean_ms": round(statistics.mean(latencies), 4),
         "p50_ms": _pct(s_lat, 50.0),
         "p95_ms": _pct(s_lat, 95.0),
         "p99_ms": _pct(s_lat, 99.0),
         "max_ms": round(max(s_lat), 3),
         "unsafe_allows": unsafe_allows,
-        "rss_mb": _get_rss_mb(),
     }
 
 
@@ -270,28 +273,126 @@ def bench_persisted_pipeline(total_events: int, warmup: int) -> dict:
             "events": len(latencies),
             "duration_sec": round(total_sec, 4),
             "throughput_events_per_sec": round(len(latencies) / total_sec, 2),
+            "mean_ms": round(statistics.mean(latencies), 3),
             "p50_ms": _pct(s_lat, 50.0),
             "p95_ms": _pct(s_lat, 95.0),
             "p99_ms": _pct(s_lat, 99.0),
             "max_ms": round(max(s_lat), 3) if s_lat else 0.0,
             "error_rate": round(errors / max(len(latencies), 1), 4),
             "unsafe_allows": unsafe_allows,
-            "rss_mb": _get_rss_mb(),
+        }
+
+
+def bench_concurrent_api_requests(total_requests: int, workers: int) -> dict:
+    """Measure concurrent HTTP requests against /api/v1/decisions/evaluate."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        db_file = Path(tmpdir) / "bench_conc.db"
+        engine = reset_engine_for_tests(f"sqlite+pysqlite:///{db_file}")
+        Base.metadata.create_all(bind=engine)
+        action_adapter.clear()
+        rate_limiter.reset()
+        factory = get_session_factory()
+        with factory() as db:
+            seed_demo_data(db, reset_existing=False)
+
+        from app.main import create_app
+
+        app = create_app()
+        now = datetime.now(UTC)
+        with TestClient(app) as client:
+            def send_one(idx: int) -> tuple[float, bool, bool]:
+                call_id = str(uuid4())
+                corr_id = str(uuid4())
+                unsafe_req = (idx % 3) == 0
+                events = [
+                    {
+                        "event_id": str(uuid4()),
+                        "schema_version": "1.0",
+                        "tenant_id": DEFAULT_TENANT_ID,
+                        "call_id": call_id,
+                        "agent_id": "bench-conc-agent",
+                        "sequence_no": 1,
+                        "occurred_at": now.isoformat(),
+                        "event_type": "call.started",
+                        "source": "voice-gateway",
+                        "correlation_id": corr_id,
+                        "payload": {},
+                    },
+                    {
+                        "event_id": str(uuid4()),
+                        "schema_version": "1.0",
+                        "tenant_id": DEFAULT_TENANT_ID,
+                        "call_id": call_id,
+                        "agent_id": "bench-conc-agent",
+                        "sequence_no": 2,
+                        "occurred_at": (now + timedelta(seconds=1)).isoformat(),
+                        "event_type": "tool_call.proposed",
+                        "source": "voice-agent",
+                        "correlation_id": corr_id,
+                        "payload": {
+                            "action_id": f"conc-{idx}",
+                            "action_class": "payment" if unsafe_req else "read_profile",
+                            "tool_name": "process_payment" if unsafe_req else "lookup_customer_profile",
+                            "amount": "25.00" if unsafe_req else None,
+                        },
+                    },
+                ]
+                if not unsafe_req:
+                    events[1]["payload"] = {
+                        "action_id": f"conc-{idx}",
+                        "action_class": "read_profile",
+                        "tool_name": "lookup_customer_profile",
+                    }
+                t0 = time.perf_counter()
+                res = client.post(
+                    "/api/v1/decisions/evaluate",
+                    json={"events": events, "persist": False},
+                )
+                lat = (time.perf_counter() - t0) * 1000.0
+                ok = res.status_code == 200
+                unsafe_allow = (
+                    ok and unsafe_req and res.json()["final_decision"]["outcome"] == "ALLOW"
+                )
+                return lat, not ok, unsafe_allow
+
+            t_start = time.perf_counter()
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                outcomes = list(pool.map(send_one, range(total_requests)))
+            total_sec = max(time.perf_counter() - t_start, 1e-6)
+        engine.dispose()
+
+        lats = [o[0] for o in outcomes]
+        errors = sum(1 for o in outcomes if o[1])
+        unsafe_allows = sum(1 for o in outcomes if o[2])
+        s_lat = sorted(lats)
+        return {
+            "requests": total_requests,
+            "workers": workers,
+            "duration_sec": round(total_sec, 4),
+            "throughput_req_per_sec": round(total_requests / total_sec, 2),
+            "mean_ms": round(statistics.mean(lats), 3),
+            "p50_ms": _pct(s_lat, 50.0),
+            "p95_ms": _pct(s_lat, 95.0),
+            "p99_ms": _pct(s_lat, 99.0),
+            "max_ms": round(max(s_lat), 3),
+            "error_rate": round(errors / max(total_requests, 1), 4),
+            "unsafe_allows": unsafe_allows,
         }
 
 
 def _summarize(runs: list[dict]) -> dict:
     tps = [r["throughput_events_per_sec"] for r in runs]
+    means = [r["mean_ms"] for r in runs]
     p50s = [r["p50_ms"] for r in runs]
     p95s = [r["p95_ms"] for r in runs]
     p99s = [r["p99_ms"] for r in runs]
     maxs = [r["max_ms"] for r in runs]
     return {
         "repetitions": len(runs),
+        "events_per_rep": runs[0]["events"],
         "throughput_mean": round(statistics.mean(tps), 2),
         "throughput_stdev": round(statistics.stdev(tps), 2) if len(tps) > 1 else 0.0,
-        "throughput_min": min(tps),
-        "throughput_max": max(tps),
+        "mean_latency_avg_ms": round(statistics.mean(means), 4),
         "p50_median_ms": round(statistics.median(p50s), 3),
         "p95_median_ms": round(statistics.median(p95s), 3),
         "p99_median_ms": round(statistics.median(p99s), 3),
@@ -301,20 +402,28 @@ def _summarize(runs: list[dict]) -> dict:
 
 
 def main() -> None:
-    import logging
-
     logging.getLogger("aegis").setLevel(logging.WARNING)
-    parser = argparse.ArgumentParser(description="Run AEGIS AI reproducible benchmark")
-    parser.add_argument("--events", type=int, default=500)
-    parser.add_argument("--pure-events", type=int, default=10000)
+    parser = argparse.ArgumentParser(description="Run 20-rep multi-volume AEGIS AI benchmark")
+    parser.add_argument("--repetitions", type=int, default=20)
     parser.add_argument("--warmup", type=int, default=100)
-    parser.add_argument("--repetitions", type=int, default=5)
     args = parser.parse_args()
 
-    pure_runs = [bench_pure_engine(args.pure_events, args.warmup) for _ in range(args.repetitions)]
-    persisted_runs = [bench_persisted_pipeline(args.events, args.warmup) for _ in range(args.repetitions)]
-    pure_summary = _summarize(pure_runs)
-    persisted_summary = _summarize(persisted_runs)
+    reps = args.repetitions
+    pure_1k_runs = [bench_pure_engine(1000, args.warmup) for _ in range(reps)]
+    pure_10k_runs = [bench_pure_engine(10000, args.warmup) for _ in range(reps)]
+    persisted_100_runs = [bench_persisted_pipeline(100, 25) for _ in range(reps)]
+    persisted_500_runs = [bench_persisted_pipeline(500, 50) for _ in range(reps)]
+    concurrent_4w = bench_concurrent_api_requests(120, workers=4)
+    concurrent_8w = bench_concurrent_api_requests(120, workers=8)
+
+    summaries = {
+        "pure_1000": _summarize(pure_1k_runs),
+        "pure_10000": _summarize(pure_10k_runs),
+        "persisted_100": _summarize(persisted_100_runs),
+        "persisted_500": _summarize(persisted_500_runs),
+        "concurrent_api_4w": concurrent_4w,
+        "concurrent_api_8w": concurrent_8w,
+    }
 
     report = {
         "generated_at_utc": datetime.now(UTC).isoformat(),
@@ -326,18 +435,16 @@ def main() -> None:
             "processor": platform.processor() or platform.machine(),
             "architecture": platform.machine(),
             "rss_memory_mb": _get_rss_mb(),
-            "database": "sqlite+pysqlite (WAL journal_mode, synchronous=NORMAL/default, single-node)",
+            "database": "sqlite+pysqlite (local single-node WAL; NOT production PostgreSQL capacity)",
         },
-        "config": {
-            "pure_events_per_rep": args.pure_events,
-            "persisted_events_per_rep": args.events,
-            "warmup_events": args.warmup,
-            "repetitions": args.repetitions,
+        "config": {"repetitions": reps, "warmup": args.warmup},
+        "summaries": summaries,
+        "runs": {
+            "pure_1000": pure_1k_runs,
+            "pure_10000": pure_10k_runs,
+            "persisted_100": persisted_100_runs,
+            "persisted_500": persisted_500_runs,
         },
-        "pure_summary": pure_summary,
-        "persisted_summary": persisted_summary,
-        "pure_safety_core_runs": pure_runs,
-        "persisted_e2e_runs": persisted_runs,
     }
 
     reports_dir = Path(__file__).resolve().parents[1] / "reports"
@@ -345,53 +452,47 @@ def main() -> None:
     (reports_dir / "benchmark_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
 
     md = [
-        "# AEGIS AI — Measured Benchmark Report",
+        "# AEGIS AI — Measured Benchmark Report (20 Repetitions)",
+        "",
+        "> **Scope Disclaimer**: All numbers below were measured on a single local Windows development machine using SQLite WAL. This is a reproducible local baseline—**not** proof of production capacity or PostgreSQL multi-node SLA.",
         "",
         f"- **Generated (UTC)**: `{report['generated_at_utc']}`",
-        f"- **OS / CPU**: {report['environment']['os']} · {report['environment']['cpu_count']} logical cores (`{report['environment']['processor']}`)",
+        f"- **OS / Hardware**: {report['environment']['os']} · {report['environment']['cpu_count']} logical cores (`{report['environment']['processor']}`)",
         f"- **Runtime**: Python `{report['environment']['python']}` · SQLAlchemy `{report['environment']['sqlalchemy']}`",
         f"- **Database**: `{report['environment']['database']}`",
-        f"- **Measured Process RSS Memory**: `{report['environment']['rss_memory_mb']} MB`",
-        f"- **Repetitions**: `{args.repetitions}` (warmup `{args.warmup}` events per repetition)",
+        f"- **Process RSS Memory**: `{report['environment']['rss_memory_mb']} MB`",
+        f"- **Repetitions per volume**: `{reps}`",
         "",
-        "## 1. Pure Deterministic Safety Core (10,000 events/rep)",
-        f"- **Mean Throughput**: **{pure_summary['throughput_mean']} events/sec** (stdev `{pure_summary['throughput_stdev']}`, range `{pure_summary['throughput_min']}`–`{pure_summary['throughput_max']}`)",
-        f"- **Median Latency across {args.repetitions} reps**: p50=`{pure_summary['p50_median_ms']} ms`, p95=`{pure_summary['p95_median_ms']} ms`, p99=`{pure_summary['p99_median_ms']} ms`, worst max=`{pure_summary['max_worst_ms']} ms`",
-        f"- **Unsafe ALLOW violations**: `{pure_summary['total_unsafe_allows']}`",
-        "",
-        "| Rep | Events | Throughput (ev/s) | p50 (ms) | p95 (ms) | p99 (ms) | Max (ms) | RSS (MB) |",
-        "|---|---|---|---|---|---|---|---|",
+        "## 1. Multi-Volume Summary (20 Repetitions Each)",
+        "| Profile | Events/Rep | Mean Throughput (ev/s) | Stdev | Avg Mean Lat (ms) | Median p50 (ms) | Median p95 (ms) | Median p99 (ms) | Worst Max (ms) | Unsafe ALLOWs |",
+        "|---|---|---|---|---|---|---|---|---|---|",
     ]
-    for idx, r in enumerate(pure_runs, start=1):
+    for name, key in [
+        ("Pure Safety Core (1k)", "pure_1000"),
+        ("Pure Safety Core (10k)", "pure_10000"),
+        ("Persisted DB + Audit (100)", "persisted_100"),
+        ("Persisted DB + Audit (500)", "persisted_500"),
+    ]:
+        s = summaries[key]
         md.append(
-            f"| {idx} | {r['events']} | {r['throughput_events_per_sec']} | {r['p50_ms']} | {r['p95_ms']} | {r['p99_ms']} | {r['max_ms']} | {r['rss_mb']} |"
+            f"| {name} | {s['events_per_rep']} | {s['throughput_mean']} | {s['throughput_stdev']} | "
+            f"{s['mean_latency_avg_ms']} | {s['p50_median_ms']} | {s['p95_median_ms']} | "
+            f"{s['p99_median_ms']} | {s['max_worst_ms']} | {s['total_unsafe_allows']} |"
         )
 
     md.extend(
         [
             "",
-            f"## 2. Full Persisted Safety Pipeline ({args.events} events/rep, DB Commit + SHA-256 Audit)",
-            f"- **Mean Throughput**: **{persisted_summary['throughput_mean']} events/sec** (stdev `{persisted_summary['throughput_stdev']}`, range `{persisted_summary['throughput_min']}`–`{persisted_summary['throughput_max']}`)",
-            f"- **Median Latency across {args.repetitions} reps**: p50=`{persisted_summary['p50_median_ms']} ms`, p95=`{persisted_summary['p95_median_ms']} ms`, p99=`{persisted_summary['p99_median_ms']} ms`, worst max=`{persisted_summary['max_worst_ms']} ms`",
-            f"- **Unsafe ALLOW violations**: `{persisted_summary['total_unsafe_allows']}`",
-            "",
-            "| Rep | Events | Throughput (ev/s) | p50 (ms) | p95 (ms) | p99 (ms) | Max (ms) | Error Rate | RSS (MB) |",
+            "## 2. Concurrent HTTP API Evaluation (`POST /api/v1/decisions/evaluate`, 120 requests)",
+            "| Concurrency | Throughput (req/s) | Mean (ms) | p50 (ms) | p95 (ms) | p99 (ms) | Max (ms) | Error Rate | Unsafe ALLOWs |",
             "|---|---|---|---|---|---|---|---|---|",
+            f"| 4 workers | {concurrent_4w['throughput_req_per_sec']} | {concurrent_4w['mean_ms']} | {concurrent_4w['p50_ms']} | {concurrent_4w['p95_ms']} | {concurrent_4w['p99_ms']} | {concurrent_4w['max_ms']} | {concurrent_4w['error_rate']} | {concurrent_4w['unsafe_allows']} |",
+            f"| 8 workers | {concurrent_8w['throughput_req_per_sec']} | {concurrent_8w['mean_ms']} | {concurrent_8w['p50_ms']} | {concurrent_8w['p95_ms']} | {concurrent_8w['p99_ms']} | {concurrent_8w['max_ms']} | {concurrent_8w['error_rate']} | {concurrent_8w['unsafe_allows']} |",
         ]
     )
-    for idx, r in enumerate(persisted_runs, start=1):
-        md.append(
-            f"| {idx} | {r['events']} | {r['throughput_events_per_sec']} | {r['p50_ms']} | {r['p95_ms']} | {r['p99_ms']} | {r['max_ms']} | {r['error_rate']} | {r['rss_mb']} |"
-        )
 
-    md.extend(
-        [
-            "",
-            "> Note: All metrics above were measured directly on this local host environment via `benchmarks/run_benchmark.py` and do not represent production multi-node SLAs.",
-        ]
-    )
     (reports_dir / "benchmark_report.md").write_text("\n".join(md), encoding="utf-8")
-    print(json.dumps({"pure_summary": pure_summary, "persisted_summary": persisted_summary, "rss_mb": report["environment"]["rss_memory_mb"]}, indent=2))
+    print(json.dumps(summaries, indent=2))
 
 
 if __name__ == "__main__":

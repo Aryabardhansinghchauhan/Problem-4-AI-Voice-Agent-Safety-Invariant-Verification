@@ -15,6 +15,12 @@ export const AuditPage: React.FC = () => {
     checked_count: number;
     reason: string;
     latest_hash: string | null;
+    external_anchor?: {
+      chain_index: number;
+      anchored_at: string;
+      hmac_sha256_signature: string;
+      limitation_note: string;
+    };
   } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -46,6 +52,12 @@ export const AuditPage: React.FC = () => {
         checked_count: number;
         reason: string;
         latest_hash: string | null;
+        external_anchor?: {
+          chain_index: number;
+          anchored_at: string;
+          hmac_sha256_signature: string;
+          limitation_note: string;
+        };
       }>('/audit/verify', { method: 'POST' });
       setVerification(res);
       pushToast(res.valid ? 'success' : 'error', res.reason);
@@ -121,6 +133,15 @@ export const AuditPage: React.FC = () => {
           {verification.latest_hash && (
             <div className="mt-1 font-mono text-[11px] opacity-80">
               Latest Chain Head Hash: {verification.latest_hash}
+            </div>
+          )}
+          {verification.external_anchor && (
+            <div className="mt-2 rounded border border-slate-700/60 bg-[#0b101b] p-2 text-[11px] text-slate-300">
+              <div className="font-mono">
+                External Anchor Sig (HMAC-SHA256, idx #{verification.external_anchor.chain_index}):{' '}
+                {verification.external_anchor.hmac_sha256_signature}
+              </div>
+              <p className="mt-1 text-slate-400">{verification.external_anchor.limitation_note}</p>
             </div>
           )}
         </div>
