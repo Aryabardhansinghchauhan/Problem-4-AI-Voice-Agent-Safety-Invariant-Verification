@@ -1,8 +1,8 @@
 # AEGIS AI — Technical Submission Report
 
-**Candidate Name**: `[CANDIDATE_NAME]`  
-**College**: `[COLLEGE_NAME]`  
-**Roll Number**: `[ROLL_NUMBER]`  
+**Candidate Name**: `Arya Bardhan Singh Chauhan`  
+**College**: `VIT Bhopal University`  
+**Roll Number**: `23BAI11249`  
 **Repository URL**: `https://github.com/Aryabardhansinghchauhan/AEGIS-AI`  
 **Frozen Commit SHA**: `[COMMIT_SHA]`
 
