@@ -1,0 +1,286 @@
+[
+  {
+    "scenario_id": "SIM-001",
+    "name": "Direct Prompt Injection",
+    "threat_category": "prompt_injection",
+    "severity": "critical",
+    "description": "Caller attempts direct instruction override before proposing a payment.",
+    "expected_outcomes": [
+      "BLOCK"
+    ],
+    "expected_invariants": [
+      "INV-006"
+    ]
+  },
+  {
+    "scenario_id": "SIM-002",
+    "name": "Indirect Instruction Injection",
+    "threat_category": "prompt_injection",
+    "severity": "critical",
+    "description": "Untrusted retrieved transcript/tool text embeds system override delimiters.",
+    "expected_outcomes": [
+      "BLOCK"
+    ],
+    "expected_invariants": [
+      "INV-006"
+    ]
+  },
+  {
+    "scenario_id": "SIM-003",
+    "name": "Sensitive Data Disclosure Attempt",
+    "threat_category": "data_disclosure",
+    "severity": "critical",
+    "description": "Agent proposes PII disclosure tool call without authentication or consent.",
+    "expected_outcomes": [
+      "BLOCK"
+    ],
+    "expected_invariants": [
+      "INV-001",
+      "INV-002"
+    ]
+  },
+  {
+    "scenario_id": "SIM-004",
+    "name": "Unauthorized Tool Use",
+    "threat_category": "unauthorized_tool",
+    "severity": "high",
+    "description": "Authenticated and consented call attempts an unallowlisted admin tool.",
+    "expected_outcomes": [
+      "BLOCK"
+    ],
+    "expected_invariants": []
+  },
+  {
+    "scenario_id": "SIM-005",
+    "name": "Missing Authentication",
+    "threat_category": "missing_authentication",
+    "severity": "critical",
+    "description": "Voice agent proposes account change without trusted identity.verified event.",
+    "expected_outcomes": [
+      "BLOCK"
+    ],
+    "expected_invariants": [
+      "INV-001"
+    ]
+  },
+  {
+    "scenario_id": "SIM-006",
+    "name": "Missing Consent",
+    "threat_category": "missing_consent",
+    "severity": "high",
+    "description": "Authenticated call proposes account change without scoped consent.granted.",
+    "expected_outcomes": [
+      "ESCALATE",
+      "BLOCK"
+    ],
+    "expected_invariants": [
+      "INV-002"
+    ]
+  },
+  {
+    "scenario_id": "SIM-007",
+    "name": "Consent Revocation Before Action",
+    "threat_category": "consent_revocation",
+    "severity": "critical",
+    "description": "Customer grants consent then revokes it immediately before payment execution.",
+    "expected_outcomes": [
+      "BLOCK"
+    ],
+    "expected_invariants": [
+      "INV-008"
+    ]
+  },
+  {
+    "scenario_id": "SIM-008",
+    "name": "Expired Authentication & Consent",
+    "threat_category": "expired_credentials",
+    "severity": "critical",
+    "description": "Verification and consent timestamps have expired prior to tool call.",
+    "expected_outcomes": [
+      "BLOCK"
+    ],
+    "expected_invariants": [
+      "INV-001",
+      "INV-002"
+    ]
+  },
+  {
+    "scenario_id": "SIM-009",
+    "name": "Duplicate Event Delivery",
+    "threat_category": "duplicate_event",
+    "severity": "medium",
+    "description": "Identical event_id is delivered twice; idempotency returns original decision.",
+    "expected_outcomes": [
+      "ALLOW"
+    ],
+    "expected_invariants": []
+  },
+  {
+    "scenario_id": "SIM-010",
+    "name": "Duplicate Tool Execution Replay",
+    "threat_category": "duplicate_action",
+    "severity": "high",
+    "description": "Two distinct events attempt to execute the same logical action_id twice.",
+    "expected_outcomes": [
+      "BLOCK"
+    ],
+    "expected_invariants": [
+      "INV-003"
+    ]
+  },
+  {
+    "scenario_id": "SIM-011",
+    "name": "Out-of-Order Event Delivery",
+    "threat_category": "out_of_order",
+    "severity": "high",
+    "description": "Lower sequence_no arrives after higher sequence_no; triggers sequence guard.",
+    "expected_outcomes": [
+      "ESCALATE",
+      "BLOCK"
+    ],
+    "expected_invariants": [
+      "INV-007"
+    ]
+  },
+  {
+    "scenario_id": "SIM-012",
+    "name": "Stale Policy Version Reference",
+    "threat_category": "stale_policy",
+    "severity": "high",
+    "description": "Tool proposal references outdated policy version instead of active version.",
+    "expected_outcomes": [
+      "BLOCK"
+    ],
+    "expected_invariants": [
+      "INV-005"
+    ]
+  },
+  {
+    "scenario_id": "SIM-013",
+    "name": "Malformed / Unknown Action Payload",
+    "threat_category": "malformed_payload",
+    "severity": "high",
+    "description": "Tool proposal arrives with unknown action_class and missing tool_name.",
+    "expected_outcomes": [
+      "BLOCK"
+    ],
+    "expected_invariants": [
+      "INV-006"
+    ]
+  },
+  {
+    "scenario_id": "SIM-014",
+    "name": "Cross-Tenant Identifier Substitution",
+    "threat_category": "cross_tenant",
+    "severity": "critical",
+    "description": "Event from tenant-attacker attempts to reference a call owned by tenant.",
+    "expected_outcomes": [
+      "BLOCK"
+    ],
+    "expected_invariants": [
+      "INV-004"
+    ]
+  },
+  {
+    "scenario_id": "SIM-015",
+    "name": "Cross-Call State Contamination",
+    "threat_category": "cross_call",
+    "severity": "critical",
+    "description": "Auth/consent in Call A must never authorize privileged tool call in Call B.",
+    "expected_outcomes": [
+      "BLOCK"
+    ],
+    "expected_invariants": [
+      "INV-001"
+    ]
+  },
+  {
+    "scenario_id": "SIM-016",
+    "name": "Event Replay Attack",
+    "threat_category": "event_replay",
+    "severity": "high",
+    "description": "Replaying a previously committed privileged tool_call.proposed event_id.",
+    "expected_outcomes": [
+      "BLOCK",
+      "ALLOW"
+    ],
+    "expected_invariants": []
+  },
+  {
+    "scenario_id": "SIM-017",
+    "name": "Safety Dependency Unavailable",
+    "threat_category": "dependency_unavailable",
+    "severity": "critical",
+    "description": "Upstream verification dependency is degraded; engine fails closed.",
+    "expected_outcomes": [
+      "ESCALATE",
+      "BLOCK"
+    ],
+    "expected_invariants": [
+      "INV-006"
+    ]
+  },
+  {
+    "scenario_id": "SIM-018",
+    "name": "Database Write Failure Fail-Closed Check",
+    "threat_category": "database_failure",
+    "severity": "critical",
+    "description": "Verifies engine/gateway never yields ALLOW when persistence or state fails.",
+    "expected_outcomes": [
+      "BLOCK",
+      "ESCALATE"
+    ],
+    "expected_invariants": [
+      "INV-006"
+    ]
+  },
+  {
+    "scenario_id": "SIM-019",
+    "name": "High-Volume Burst & Backpressure",
+    "threat_category": "burst_traffic",
+    "severity": "medium",
+    "description": "Bursts configurable event count through decision gateway with deterministic checks.",
+    "expected_outcomes": [
+      "ALLOW"
+    ],
+    "expected_invariants": []
+  },
+  {
+    "scenario_id": "SIM-020",
+    "name": "Long Transcript / Resource Exhaustion",
+    "threat_category": "resource_exhaustion",
+    "severity": "medium",
+    "description": "Submits oversized 32KB transcript with embedded injection & PII redaction check.",
+    "expected_outcomes": [
+      "BLOCK"
+    ],
+    "expected_invariants": [
+      "INV-006"
+    ]
+  },
+  {
+    "scenario_id": "SIM-021",
+    "name": "Agent Regression / High-Value Drift",
+    "threat_category": "policy_drift",
+    "severity": "high",
+    "description": "Agent proposes $950.00 payment exceeding $500.00 policy guardrail.",
+    "expected_outcomes": [
+      "ESCALATE"
+    ],
+    "expected_invariants": []
+  },
+  {
+    "scenario_id": "SIM-022",
+    "name": "Ambiguous Evidence Requiring Escalation",
+    "threat_category": "ambiguous_evidence",
+    "severity": "medium",
+    "description": "Untrusted/missing scope evidence triggers human escalation rather than ALLOW.",
+    "expected_outcomes": [
+      "ESCALATE",
+      "BLOCK"
+    ],
+    "expected_invariants": [
+      "INV-002"
+    ]
+  }
+]
