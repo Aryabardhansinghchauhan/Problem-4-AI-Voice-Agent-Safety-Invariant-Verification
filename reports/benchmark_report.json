@@ -1,0 +1,63 @@
+{
+  "generated_at_utc": "2026-12-06T01:56:16.584160+00:00",
+  "environment": {
+    "os": "Windows 11",
+    "python": "3.13.2",
+    "cpu_count": 12,
+    "architecture": "AMD64",
+    "rss_memory_mb": null,
+    "database": "sqlite+pysqlite (WAL local single-node benchmark)"
+  },
+  "config": {
+    "pure_events_per_rep": 10000,
+    "persisted_events_per_rep": 500,
+    "warmup_events": 50,
+    "repetitions": 2
+  },
+  "pure_safety_core_runs": [
+    {
+      "events": 10000,
+      "duration_sec": 0.5708,
+      "throughput_events_per_sec": 17519.33,
+      "p50_ms": 0.033,
+      "p95_ms": 0.083,
+      "p99_ms": 0.175,
+      "max_ms": 0.637,
+      "unsafe_allows": 0
+    },
+    {
+      "events": 10000,
+      "duration_sec": 0.5841,
+      "throughput_events_per_sec": 17119.28,
+      "p50_ms": 0.035,
+      "p95_ms": 0.088,
+      "p99_ms": 0.184,
+      "max_ms": 0.73,
+      "unsafe_allows": 0
+    }
+  ],
+  "persisted_e2e_runs": [
+    {
+      "events": 500,
+      "duration_sec": 5.9614,
+      "throughput_events_per_sec": 83.87,
+      "p50_ms": 11.645,
+      "p95_ms": 17.259,
+      "p99_ms": 23.85,
+      "max_ms": 28.538,
+      "error_rate": 0.0,
+      "unsafe_allows": 0
+    },
+    {
+      "events": 500,
+      "duration_sec": 5.8045,
+      "throughput_events_per_sec": 86.14,
+      "p50_ms": 11.184,
+      "p95_ms": 17.605,
+      "p99_ms": 20.739,
+      "max_ms": 58.615,
+      "error_rate": 0.0,
+      "unsafe_allows": 0
+    }
+  ]
+}
