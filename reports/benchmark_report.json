@@ -1,63 +1,162 @@
 {
-  "generated_at_utc": "2026-12-06T01:56:16.584160+00:00",
+  "generated_at_utc": "2026-12-06T02:22:58.849754+00:00",
   "environment": {
-    "os": "Windows 11",
+    "os": "Windows 11 (10.0.26300)",
     "python": "3.13.2",
+    "sqlalchemy": "2.1.10",
     "cpu_count": 12,
+    "processor": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
     "architecture": "AMD64",
-    "rss_memory_mb": null,
-    "database": "sqlite+pysqlite (WAL local single-node benchmark)"
+    "rss_memory_mb": 69.85,
+    "database": "sqlite+pysqlite (WAL journal_mode, synchronous=NORMAL/default, single-node)"
   },
   "config": {
     "pure_events_per_rep": 10000,
     "persisted_events_per_rep": 500,
-    "warmup_events": 50,
-    "repetitions": 2
+    "warmup_events": 100,
+    "repetitions": 5
+  },
+  "pure_summary": {
+    "repetitions": 5,
+    "throughput_mean": 17876.73,
+    "throughput_stdev": 769.99,
+    "throughput_min": 16648.15,
+    "throughput_max": 18589.18,
+    "p50_median_ms": 0.034,
+    "p95_median_ms": 0.076,
+    "p99_median_ms": 0.156,
+    "max_worst_ms": 1.362,
+    "total_unsafe_allows": 0
+  },
+  "persisted_summary": {
+    "repetitions": 5,
+    "throughput_mean": 102.37,
+    "throughput_stdev": 3.2,
+    "throughput_min": 99.14,
+    "throughput_max": 106.01,
+    "p50_median_ms": 9.183,
+    "p95_median_ms": 14.933,
+    "p99_median_ms": 19.811,
+    "max_worst_ms": 203.428,
+    "total_unsafe_allows": 0
   },
   "pure_safety_core_runs": [
     {
       "events": 10000,
-      "duration_sec": 0.5708,
-      "throughput_events_per_sec": 17519.33,
-      "p50_ms": 0.033,
-      "p95_ms": 0.083,
-      "p99_ms": 0.175,
-      "max_ms": 0.637,
-      "unsafe_allows": 0
+      "duration_sec": 0.5664,
+      "throughput_events_per_sec": 17654.24,
+      "p50_ms": 0.035,
+      "p95_ms": 0.076,
+      "p99_ms": 0.165,
+      "max_ms": 0.578,
+      "unsafe_allows": 0,
+      "rss_mb": 61.26
     },
     {
       "events": 10000,
-      "duration_sec": 0.5841,
-      "throughput_events_per_sec": 17119.28,
-      "p50_ms": 0.035,
-      "p95_ms": 0.088,
-      "p99_ms": 0.184,
-      "max_ms": 0.73,
-      "unsafe_allows": 0
+      "duration_sec": 0.5519,
+      "throughput_events_per_sec": 18119.06,
+      "p50_ms": 0.034,
+      "p95_ms": 0.078,
+      "p99_ms": 0.156,
+      "max_ms": 0.519,
+      "unsafe_allows": 0,
+      "rss_mb": 61.41
+    },
+    {
+      "events": 10000,
+      "duration_sec": 0.5379,
+      "throughput_events_per_sec": 18589.18,
+      "p50_ms": 0.034,
+      "p95_ms": 0.071,
+      "p99_ms": 0.153,
+      "max_ms": 0.584,
+      "unsafe_allows": 0,
+      "rss_mb": 61.41
+    },
+    {
+      "events": 10000,
+      "duration_sec": 0.6007,
+      "throughput_events_per_sec": 16648.15,
+      "p50_ms": 0.036,
+      "p95_ms": 0.085,
+      "p99_ms": 0.168,
+      "max_ms": 0.563,
+      "unsafe_allows": 0,
+      "rss_mb": 61.43
+    },
+    {
+      "events": 10000,
+      "duration_sec": 0.5443,
+      "throughput_events_per_sec": 18373.01,
+      "p50_ms": 0.031,
+      "p95_ms": 0.074,
+      "p99_ms": 0.151,
+      "max_ms": 1.362,
+      "unsafe_allows": 0,
+      "rss_mb": 61.45
     }
   ],
   "persisted_e2e_runs": [
     {
       "events": 500,
-      "duration_sec": 5.9614,
-      "throughput_events_per_sec": 83.87,
-      "p50_ms": 11.645,
-      "p95_ms": 17.259,
-      "p99_ms": 23.85,
-      "max_ms": 28.538,
+      "duration_sec": 5.0167,
+      "throughput_events_per_sec": 99.67,
+      "p50_ms": 9.694,
+      "p95_ms": 14.933,
+      "p99_ms": 19.277,
+      "max_ms": 31.364,
       "error_rate": 0.0,
-      "unsafe_allows": 0
+      "unsafe_allows": 0,
+      "rss_mb": 66.08
     },
     {
       "events": 500,
-      "duration_sec": 5.8045,
-      "throughput_events_per_sec": 86.14,
-      "p50_ms": 11.184,
-      "p95_ms": 17.605,
-      "p99_ms": 20.739,
-      "max_ms": 58.615,
+      "duration_sec": 4.7422,
+      "throughput_events_per_sec": 105.44,
+      "p50_ms": 8.902,
+      "p95_ms": 14.788,
+      "p99_ms": 18.73,
+      "max_ms": 44.583,
       "error_rate": 0.0,
-      "unsafe_allows": 0
+      "unsafe_allows": 0,
+      "rss_mb": 67.15
+    },
+    {
+      "events": 500,
+      "duration_sec": 4.7163,
+      "throughput_events_per_sec": 106.01,
+      "p50_ms": 8.592,
+      "p95_ms": 14.877,
+      "p99_ms": 19.811,
+      "max_ms": 58.166,
+      "error_rate": 0.0,
+      "unsafe_allows": 0,
+      "rss_mb": 67.71
+    },
+    {
+      "events": 500,
+      "duration_sec": 5.0432,
+      "throughput_events_per_sec": 99.14,
+      "p50_ms": 9.183,
+      "p95_ms": 15.489,
+      "p99_ms": 21.277,
+      "max_ms": 203.428,
+      "error_rate": 0.0,
+      "unsafe_allows": 0,
+      "rss_mb": 68.89
+    },
+    {
+      "events": 500,
+      "duration_sec": 4.9211,
+      "throughput_events_per_sec": 101.6,
+      "p50_ms": 9.191,
+      "p95_ms": 16.137,
+      "p99_ms": 19.922,
+      "max_ms": 43.888,
+      "error_rate": 0.0,
+      "unsafe_allows": 0,
+      "rss_mb": 69.84
     }
   ]
 }

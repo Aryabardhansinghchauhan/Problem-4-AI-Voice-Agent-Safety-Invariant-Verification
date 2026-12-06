@@ -422,7 +422,7 @@ class SimulationService:
     ) -> dict[str, Any]:
         t0 = time.perf_counter()
         rng = random.Random(case_seed)
-        base_time = datetime(2026, 6, 1, 10, 0, 0, tzinfo=UTC)
+        base_time = datetime.now(UTC) - timedelta(seconds=60)
         clock = FixedClock(base_time)
         call_id = _seeded_uuid(rng)
         corr_id = _seeded_uuid(rng)

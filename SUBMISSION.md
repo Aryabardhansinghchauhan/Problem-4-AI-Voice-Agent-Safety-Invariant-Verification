@@ -33,12 +33,12 @@ A modular monolith in Python 3.13 + FastAPI + SQLAlchemy 2.x + Alembic (supporti
 Enforced invariants: `INV-001` (unexpired trusted auth), `INV-002` (scoped unexpired consent), `INV-003` (at-most-once logical `action_id` via relational `UniqueConstraint` and nested savepoints), `INV-004` (tenant isolation), `INV-005` (immutable policy version binding + stale-version rejection), `INV-006` (fail-closed on unknown actions, dependency outages, or untrusted sources), `INV-007` (sequence/clock-skew integrity), `INV-008` (consent revocation precedence), `INV-009` (atomic audit completeness), and `INV-010` (no cross-call state leakage). Tested via unit tests, Hypothesis property-based tests, and integration tests.
 
 ## 6. Empirical Benchmarks & Performance Metrics
-Measured locally (`benchmarks/run_benchmark.py`) on Windows 11 (12 logical AMD64 cores, Python 3.13.2, SQLite WAL, warmup=50, 2 repetitions):
-- **Pure Deterministic Safety Core** (10,000 events): **17,119.28 events/sec**; p50=`0.035 ms`, p95=`0.088 ms`, p99=`0.184 ms`, max=`0.73 ms`, `0` unsafe `ALLOW`s.
-- **Full Persisted Safety Pipeline** (500 events with DB transactions + SHA-256 audit chaining): **86.14 events/sec**; p50=`11.184 ms`, p95=`17.605 ms`, p99=`20.739 ms`, max=`58.615 ms`, `0.0` error rate, `0` unsafe `ALLOW`s.
+Measured locally (`benchmarks/run_benchmark.py`) on Windows 11 (12 logical AMD64 cores, Python 3.13.2, SQLAlchemy 2.1.10, SQLite WAL, warmup=100, 5 repetitions, RSS=`69.85 MB`):
+- **Pure Deterministic Safety Core** (10,000 events/rep): Mean **17,876.73 events/sec** (stdev `769.99`); median p50=`0.034 ms`, p95=`0.076 ms`, p99=`0.156 ms`, worst max=`1.362 ms`, `0` unsafe `ALLOW`s.
+- **Full Persisted Safety Pipeline** (500 events/rep, DB commit + SHA-256 audit): Mean **102.37 events/sec** (stdev `3.2`); median p50=`9.183 ms`, p95=`14.933 ms`, p99=`19.811 ms`, worst max=`203.428 ms`, `0.0` error rate, `0` unsafe `ALLOW`s.
 
 ## 7. Trade-Off Analysis & Scalability Limits
-Choosing a synchronous relational monolith with per-record hash chaining guarantees strict consistency and zero dependency sprawl on one machine, but caps single-node write throughput at ~86 persisted events/sec under SQLite WAL. Scaling to 100k+ daily calls with 10x bursts requires PostgreSQL connection pooling, partitioning `events`/`audit_records` by tenant/time, replacing `InMemoryEventBus` with Redis/NATS Pub/Sub, batching audit Merkle roots, and decoupling downstream tool side effects via a transactional outbox.
+Choosing a synchronous relational monolith with per-record hash chaining guarantees strict consistency and zero dependency sprawl on one machine, but caps single-node write throughput at ~102 persisted events/sec under SQLite WAL. Scaling to 100k+ daily calls with 10x bursts requires PostgreSQL connection pooling, partitioning `events`/`audit_records` by tenant/time, replacing `InMemoryEventBus` with Redis/NATS Pub/Sub, batching audit Merkle roots, and decoupling downstream tool side effects via a transactional outbox.
 
 ## 8. AI Assistance Audit Log
 **Tools Used**: Antigravity AI coding assistant (Google Gemini).  

@@ -4,13 +4,15 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import Response
+from fastapi.responses import FileResponse, Response
+from fastapi.staticfiles import StaticFiles
 
 from app.adapters.database.models import Base
 from app.adapters.database.session import db_session, get_engine
@@ -99,6 +101,29 @@ def create_app() -> FastAPI:
     app.include_router(audit.router, prefix=prefix)
     app.include_router(metrics.router, prefix=prefix)
     app.include_router(ws.router, prefix=prefix)
+
+    # Serve built frontend SPA when running single-container root Dockerfile
+    dist_dir_candidates = [
+        Path("/app/frontend/dist"),
+        Path(__file__).resolve().parents[2] / "frontend" / "dist",
+    ]
+    resolved_dist = next(
+        (d for d in dist_dir_candidates if d.is_dir() and (d / "index.html").is_file()),
+        None,
+    )
+    if resolved_dist is not None:
+        assets_dir = resolved_dist / "assets"
+        if assets_dir.is_dir():
+            app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
+
+        @app.get("/{full_path:path}", include_in_schema=False)
+        async def serve_spa(full_path: str) -> Response:
+            if full_path.startswith("api/"):
+                raise HTTPException(status_code=404, detail="Not found")
+            candidate = resolved_dist / full_path
+            if full_path and candidate.is_file():
+                return FileResponse(candidate)
+            return FileResponse(resolved_dist / "index.html")
 
     return app
 

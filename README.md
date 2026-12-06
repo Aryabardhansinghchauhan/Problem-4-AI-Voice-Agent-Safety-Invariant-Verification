@@ -39,6 +39,20 @@ Schema Validation + Tenant/Call Isolation + Idempotency
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/INVARIANTS.md](docs/INVARIANTS.md), [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md), [docs/API.md](docs/API.md), [docs/OPERATIONS.md](docs/OPERATIONS.md), and [docs/DEFENSE.md](docs/DEFENSE.md).
 
+## Screenshots (Captured from Live Running App)
+
+| Command Center | Adversarial Simulator (22/22 Passing) |
+|---|---|
+| ![Command Center](docs/screenshots/01-command-center.png) | ![Adversarial Simulator](docs/screenshots/02-simulator.png) |
+
+| Incident Center & Causal Timeline | Safety Analytics & Detection Quality |
+|---|---|
+| ![Incident Center](docs/screenshots/03-incidents.png) | ![Analytics](docs/screenshots/05-analytics.png) |
+
+## Repository Structure Highlights
+- Root submission structure: `src/` (`src/aegis_ai/` facade), `tests/` (root verification suite), `Dockerfile` (multi-stage single-container build), `pyproject.toml`, `uv.lock`, and `compose.yaml`.
+- Modular monorepo internals: `backend/` (FastAPI, SQLAlchemy 2.x, Alembic, unit/property/integration tests), `frontend/` (React 19 + TypeScript + Vite + Vitest), `policies/`, `scenarios/`, `benchmarks/`, `docs/`, `reports/`, and `scripts/`.
+
 ## Key Features
 - **Command Center (`/`)**: API-backed KPIs, latency p50/p95/p99 from persisted samples, agent/service health, and live WebSocket feed.
 - **Live Calls (`/calls`)**: Searchable calls with ordered event timelines, redacted synthetic transcripts, auth/consent state, and policy bindings.
